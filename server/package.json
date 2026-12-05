@@ -1,0 +1,16 @@
+{
+  "name": "@my-way/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../.env --no-warnings src/index.ts",
+    "start": "node --env-file-if-exists=../.env --no-warnings src/index.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0"
+  }
+}
