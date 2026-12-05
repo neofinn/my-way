@@ -1,0 +1,10 @@
+{
+  "name": "My Way",
+  "short_name": "My Way",
+  "description": "Record the routes you take, share them, and navigate them in any map app.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#1f6feb",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
