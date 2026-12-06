@@ -33,14 +33,8 @@ export function PlacesPanel({ route, state, setState, onOpen }: {
     }
   };
 
-  if (config && !config.googlePlaces) {
-    return (
-      <section className="panel">
-        <h2>Businesses along this route</h2>
-        <p className="muted small">Business search isn’t configured on this server. Add a Google Maps API key (GOOGLE_MAPS_API_KEY) to enable it.</p>
-      </section>
-    );
-  }
+  // Business search is optional: without a Google key the section is simply not shown.
+  if (!config || !config.googlePlaces) return null;
 
   return (
     <section className="panel">

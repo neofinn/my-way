@@ -99,6 +99,19 @@ test('shared link works for others; private routes do not', async () => {
   assert.equal((await (await api('/api/explore')).json()).length, 0);
 });
 
+test('/m/:id opens the route in the device\'s own maps app', async () => {
+  const go = (ua: string, q = '') => fetch(`${base}/m/${route.shareId}${q}`, { redirect: 'manual', headers: { 'user-agent': ua } });
+  const iphone = await go('Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X)');
+  assert.equal(iphone.status, 302);
+  assert.match(iphone.headers.get('location')!, /^https:\/\/maps\.apple\.com\/directions\?/);
+  const android = await go('Mozilla/5.0 (Linux; Android 15; Pixel 9)');
+  assert.match(android.headers.get('location')!, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/);
+  assert.match(android.headers.get('location')!, /travelmode=walking/);
+  const waze = await go('Mozilla/5.0 (Linux; Android 15)', '?app=waze');
+  assert.match(waze.headers.get('location')!, /^https:\/\/waze\.com\/ul/);
+  assert.equal((await fetch(`${base}/m/nope`, { redirect: 'manual' })).status, 404);
+});
+
 test('GPX/KML export', async () => {
   const gpx = await api(`/api/routes/${route.shareId}/gpx`);
   assert.match(gpx.headers.get('content-disposition') ?? '', /Beach-run\.gpx/);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MapView, RouteLine, Endpoints, FitBounds, PlacePin, AutoResize } from '../components/MapView.tsx';
-import { api, ApiError, gpxUrl, kmlUrl, shareUrl, type Route, type Visibility } from '../lib/api.ts';
+import { api, ApiError, gpxUrl, kmlUrl, shareUrl, mapsLinkUrl, type Route, type Visibility } from '../lib/api.ts';
 import { dist, dur, date, modeIcon, modeLabel, speed } from '../lib/format.ts';
 import { googleMapsUrl, appleMapsUrl, appleMapsLegacyUrl, wazeUrl } from '../../../shared/geo.ts';
 import { PlacesPanel, type PlacesState } from '../components/PlacesPanel.tsx';
@@ -77,30 +77,38 @@ export function RoutePage() {
   );
 }
 
+const platform = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'apple'
+  : /Android/.test(navigator.userAgent) ? 'android' : 'desktop';
+
 function OpenIn({ route }: { route: Route }) {
-  const links = useMemo(() => ({
-    google: googleMapsUrl(route.path, route.mode),
-    apple: appleMapsUrl(route.path, route.mode),
-    appleLegacy: appleMapsLegacyUrl(route.path, route.mode),
-    waze: wazeUrl(route.path),
-  }), [route]);
+  const links = useMemo(() => {
+    const end = route.end;
+    const google = { label: 'Google Maps', href: googleMapsUrl(route.path, route.mode) };
+    const apple = { label: 'Apple Maps', href: appleMapsUrl(route.path, route.mode) };
+    const waze = { label: 'Waze', href: wazeUrl(route.path) };
+    // geo: lets Android offer every installed map app (destination only).
+    const other = { label: 'Other map app', href: `geo:${end.lat},${end.lng}?q=${end.lat},${end.lng}(${encodeURIComponent(route.name)})` };
+    return platform === 'apple' ? [apple, google, waze]
+      : platform === 'android' ? [google, waze, other]
+      : [google, apple, waze];
+  }, [route]);
   return (
     <section className="panel">
-      <h2>Open in another app</h2>
+      <h2>Open in your maps app</h2>
       <div className="open-in">
-        <a className="btn" href={links.google} target="_blank" rel="noopener">Google Maps</a>
-        <a className="btn" href={links.apple} target="_blank" rel="noopener">Apple Maps</a>
-        <a className="btn" href={links.waze} target="_blank" rel="noopener">Waze</a>
+        {links.map((l, i) => (
+          <a key={l.label} className={`btn${i === 0 ? ' primary' : ''}`} href={l.href} target="_blank" rel="noopener">{l.label}</a>
+        ))}
       </div>
       <p className="muted small">
-        Google and Apple Maps get the route's key turns as stops so they follow the same way. Waze only supports the destination.
-        On older iPhones, use <a href={links.appleLegacy} target="_blank" rel="noopener">start → end in Apple Maps</a>.
+        Google and Apple Maps get the route's key turns as stops, so they follow the same way. Waze and “Other map app” only get the destination.
+        On iPhones older than iOS 18.4, use <a href={appleMapsLegacyUrl(route.path, route.mode)} target="_blank" rel="noopener">start → end in Apple Maps</a>.
       </p>
       <div className="open-in">
         <a className="btn small" href={gpxUrl(route.shareId)} download>⬇ GPX</a>
         <a className="btn small" href={kmlUrl(route.shareId)} download>⬇ KML</a>
       </div>
-      <p className="muted small">GPX works with Garmin, Komoot, OsmAnd, Strava and most nav apps. KML imports into Google My Maps and Google Earth for the exact path.</p>
+      <p className="muted small">GPX works with Garmin, Komoot, OsmAnd, Organic Maps, Strava and most nav apps. KML imports into Google My Maps and Google Earth for the exact path.</p>
     </section>
   );
 }
@@ -108,7 +116,10 @@ function OpenIn({ route }: { route: Route }) {
 function ShareSheet({ route, fresh, onClose }: { route: Route; fresh: boolean; onClose: () => void }) {
   const url = shareUrl(route.shareId);
   const [copied, setCopied] = useState('');
-  const text = `${route.name} — ${dist(route.distance)} ${modeLabel(route.mode).toLowerCase()} route`;
+  const maps = mapsLinkUrl(route.shareId);
+  const title = `${route.name} — ${dist(route.distance)} ${modeLabel(route.mode).toLowerCase()} route`;
+  // Like a WhatsApp location: the first link opens straight in their maps app.
+  const text = `${title}\n🗺️ Open in maps: ${maps}\n▶ Route details & turn-by-turn: ${url}`;
   const copy = async (s: string, what: string) => {
     try { await navigator.clipboard.writeText(s); setCopied(what); } catch { prompt('Copy this link', s); }
   };
@@ -117,16 +128,19 @@ function ShareSheet({ route, fresh, onClose }: { route: Route; fresh: boolean; o
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <h2>{fresh ? '✅ Route saved' : 'Share route'}</h2>
         {route.visibility === 'private' && <p className="banner warn">This route is private. Change it to “Link only” or “Public” so others can open the link.</p>}
+        <span className="label">Opens in their maps app — Apple Maps on iPhone, Google Maps on Android</span>
+        <div className="share-url"><input readOnly value={maps} onFocus={(e) => e.target.select()} /><button className="btn small" onClick={() => copy(maps, 'maps')}>{copied === 'maps' ? 'Copied' : 'Copy'}</button></div>
+        <span className="label">Route page with map, notes and turn-by-turn navigation</span>
         <div className="share-url"><input readOnly value={url} onFocus={(e) => e.target.select()} /><button className="btn small" onClick={() => copy(url, 'link')}>{copied === 'link' ? 'Copied' : 'Copy'}</button></div>
         <div className="row">
           {'share' in navigator && (
-            <button className="btn primary" onClick={() => navigator.share({ title: route.name, text, url }).catch(() => {})}>Share…</button>
+            <button className="btn primary" onClick={() => navigator.share({ title: route.name, text }).catch(() => {})}>Share…</button>
           )}
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`} target="_blank" rel="noopener">WhatsApp</a>
-          <a className="btn" href={`sms:?&body=${encodeURIComponent(`${text} ${url}`)}`}>SMS</a>
-          <a className="btn" href={`mailto:?subject=${encodeURIComponent(route.name)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`}>Email</a>
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">WhatsApp</a>
+          <a className="btn" href={`sms:?&body=${encodeURIComponent(text)}`}>SMS</a>
+          <a className="btn" href={`mailto:?subject=${encodeURIComponent(route.name)}&body=${encodeURIComponent(text)}`}>Email</a>
         </div>
-        <p className="muted small">The link opens the route in My Way, where they can navigate it or open it in Google Maps / Apple Maps. You can also share a map app link directly:</p>
+        <p className="muted small">The message includes both links. You can also copy a link for one specific app:</p>
         <div className="row">
           <button className="btn small" onClick={() => copy(googleMapsUrl(route.path, route.mode), 'g')}>{copied === 'g' ? 'Copied' : 'Copy Google Maps link'}</button>
           <button className="btn small" onClick={() => copy(appleMapsUrl(route.path, route.mode), 'a')}>{copied === 'a' ? 'Copied' : 'Copy Apple Maps link'}</button>

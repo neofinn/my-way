@@ -14,7 +14,8 @@ My Way is an installable web app (PWA): open it on a phone and use **Add to Home
 - Guesses the travel mode (drive, cycle or walk) from your speed when you save
 
 **Share**
-- Each route gets a short, unguessable link (`/r/AbC123xYz_-`). Messaging apps show a link preview with the name and distance
+- **One tap opens it in their own maps app**, like a WhatsApp location. The `/m/<id>` link opens Apple Maps on iPhone and Mac, and Google Maps on Android and computers. On Android, Google Maps links can also be opened by other map apps set up to handle them. The recipient doesn't need My Way installed
+- Each route also gets a short, unguessable page link (`/r/AbC123xYz_-`). Messaging apps show a link preview with the name and distance
 - Visibility options:
   - 🌍 **Public**: listed in Explore
   - 🔗 **Link only**: anyone with the link can view
@@ -34,7 +35,7 @@ My Way is an installable web app (PWA): open it on a phone and use **Add to Home
 - Remaining distance, time and ETA, a "travelled" overlay, follow-me or overview map, and the screen kept awake
 - **Offline fallback**: if the routing server can't be reached, it guides you along the recorded track and works out the turns from the track's shape
 
-**Businesses along the route** (Google Places API)
+**Businesses along the route** (optional, needs a Google Places API key)
 - Search along the route by category: food, coffee, fuel, EV charging, groceries, shopping, hotels, sights or pharmacy
 - Results are ordered by how far along the route each place is, and show how far off the route it is
 - Business details from Google: photos, rating, price level, open now, hours, phone, website, summary, amenities and Google reviews
@@ -65,7 +66,7 @@ Geolocation only works over **HTTPS** (or on localhost), so deploy behind TLS.
 2. Restrict the key to the Places API. It is used only by the server and is never sent to browsers.
 3. Put it in `.env` as `GOOGLE_MAPS_API_KEY`.
 
-Without a key everything else works, and the businesses panel says it isn't configured.
+**This is optional.** Recording uses only the phone's own GPS, and sharing and navigation don't need Google. Without a key, the businesses section is simply hidden.
 
 To comply with the Google Maps Platform terms:
 - Only Google **place IDs** are stored in the database.

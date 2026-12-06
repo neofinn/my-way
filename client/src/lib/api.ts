@@ -154,3 +154,5 @@ export const photoUrl = (name: string, w = 600) => `/api/places/photo?name=${enc
 export const gpxUrl = (id: string) => `/api/routes/${encodeURIComponent(id)}/gpx`;
 export const kmlUrl = (id: string) => `/api/routes/${encodeURIComponent(id)}/kml`;
 export const shareUrl = (shareId: string) => `${location.origin}/r/${shareId}`;
+/** Short link that opens straight in the recipient's own maps app (like a WhatsApp location). */
+export const mapsLinkUrl = (shareId: string) => `${location.origin}/m/${shareId}`;

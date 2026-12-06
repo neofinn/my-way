@@ -6,7 +6,7 @@ import type { DB } from './db.ts';
 import { GooglePlaces, GoogleError, CATEGORIES, isCategory } from './google.ts';
 import {
   type TrackPoint, encodePolyline, decodePolyline, pathLength, simplify, projectOnPath,
-  cumulative, toGPX, toKML,
+  cumulative, toGPX, toKML, googleMapsUrl, appleMapsUrl, wazeUrl, type TravelMode,
 } from '../../shared/geo.ts';
 
 export type AppOptions = {
@@ -202,6 +202,29 @@ export function createApp(o: AppOptions) {
   }));
 
   const safeName = (s: string) => s.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'route';
+
+  // One short link that opens the route in the phone's own maps app, the way a
+  // WhatsApp location link does: Apple devices → Apple Maps, everything else →
+  // Google Maps (Android hands Google Maps links to whichever map app is set up).
+  // ?app=google|apple|waze forces a choice.
+  app.get('/m/:id', (req, res) => {
+    let r: RouteRow;
+    try {
+      r = getViewableRoute(req);
+    } catch {
+      res.status(404).type('html').send('<!doctype html><meta name="viewport" content="width=device-width"><p style="font:18px system-ui;padding:24px">This route does not exist or is private.</p>');
+      return;
+    }
+    const path = decodePolyline(r.polyline, 6);
+    const mode = r.mode as TravelMode;
+    const ua = req.get('user-agent') ?? '';
+    const asked = String(req.query.app ?? '');
+    const app = ['google', 'apple', 'waze'].includes(asked) ? asked
+      : /iPhone|iPad|iPod|Macintosh/.test(ua) ? 'apple' : 'google';
+    const url = app === 'apple' ? appleMapsUrl(path, mode) : app === 'waze' ? wazeUrl(path) : googleMapsUrl(path, mode);
+    if (ownerToken(req) !== r.owner_token) db.prepare('UPDATE routes SET views = views + 1 WHERE id = ?').run(r.id);
+    res.set('Cache-Control', 'no-store').redirect(302, url);
+  });
 
   app.get('/api/routes/:id/gpx', wrap((req, res) => {
     const r = getViewableRoute(req);
